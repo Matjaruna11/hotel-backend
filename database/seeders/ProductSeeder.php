@@ -26,7 +26,7 @@ class ProductSeeder extends Seeder
 
         // 2. المنتجات والخدمات مصنفة حسب الخدمة
         $itemsByService = [
-            // الكافيه (cafe) - كما هو تماماً بدون أي تغيير
+            // الكافيه 
             'cafe' => [
                 // المشروبات الساخنة
                 [
@@ -309,18 +309,7 @@ class ProductSeeder extends Seeder
 
             // خدمات الفندق (hotel-services)
             'hotel-services' => [
-                [
-                    'category_order' => 1,
-                    'price' => 0,
-                    'names' => [
-                        'ar' => 'تواصل مع الاستقبال (طلب مساعدة / استفسار)',
-                        'en' => 'Contact Reception (Assistance / Inquiry)',
-                        'fr' => 'Contacter la réception (Assistance / Demande)',
-                        'id' => 'Hubungi Resepsionis (Bantuan / Pertanyaan)',
-                        'tr' => 'Resepsiyonla İletişim (Yardım / Bilgi)',
-                        'uz' => 'Qabulxona bilan bog‘lanish (Yordam / So‘rov)',
-                    ],
-                ],
+               
                 [
                     'category_order' => 1,
                     'sku' => 'HOTEL-001',

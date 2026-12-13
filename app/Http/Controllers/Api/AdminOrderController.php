@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 class AdminOrderController extends Controller
 {
-    // عرض جميع الطلبات
+        // عرض جميع الطلبات
     public function index(Request $request)
     {
-        $orders = Order::with(['room', 'items', 'statusHistory.user'])
+        $orders = Order::with(['room', 'items.product.category.service', 'statusHistory.user'])
             ->when($request->status, function ($query, $status) {
                 $query->where('status', $status);
             })
@@ -25,6 +25,7 @@ class AdminOrderController extends Controller
             'data' => $orders,
         ]);
     }
+
 
     // عرض تفاصيل طلب
     public function show($id)

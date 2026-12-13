@@ -23,7 +23,8 @@ class AdminUserController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
-            'role'     => ['required', 'in:admin,employee'],
+            'role' => ['required', 'in:admin,receptionist,housekeeping,maintenance'],
+
         ]);
 
         $user = User::create([
@@ -40,12 +41,20 @@ class AdminUserController extends Controller
         ], 201);
     }
 
-    public function update(Request $request, $id)
+       public function update(Request $request, $id)
     {
         $user = User::findOrFail($id);
+        
+        //لحماية حساب المدير العام من الإيقاف
+         if ($request->user()->id === $user->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكنك إيقاف أو تعديل صلاحية حسابك الحالي.',
+            ], 422);
+        }
 
         $data = $request->validate([
-            'role'      => ['sometimes', 'in:admin,employee'],
+            'role'      => ['sometimes', 'in:admin,receptionist,housekeeping,maintenance'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -56,4 +65,5 @@ class AdminUserController extends Controller
             'data'    => $user,
         ]);
     }
+
 }

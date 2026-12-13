@@ -11,9 +11,18 @@ class Room extends Model
         'room_number',
         'floor',
         'room_type',
+        'operational_status',
+        'maintenance_notes',
         'is_active',
     ];
 
+        protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
+    
     public function qrCodes(): HasMany
     {
         return $this->hasMany(RoomQrCode::class);
