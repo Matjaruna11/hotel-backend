@@ -44,21 +44,34 @@ class RoomQrController extends Controller
         ]);
     }
 
-    // التحقق من رمز الغرفة
+ 
+        // التحقق من رمز الغرفة
     public function verify($token)
     {
-        $qr = RoomQrCode::where(
-            'token_hash',
-            hash('sha256', $token)
-        )
-        ->where('is_active', true)
-        ->first();
+        $qr = RoomQrCode::with('room')
+            ->where('token_hash', hash('sha256', $token))
+            ->where('is_active', true)
+            ->first();
 
-        if (!$qr || ($qr->expires_at && $qr->expires_at->isPast())) {
+        if (!$qr) {
             return response()->json([
                 'success' => false,
                 'message' => 'رمز الغرفة غير صالح أو منتهي.',
             ], 404);
+        }
+
+        // الإبطال التلقائي عند تجاوز موعد المغادرة (12:00 ظهراً)
+        if ($qr->expires_at && now()->greaterThan($qr->expires_at)) {
+            $qr->update(['is_active' => false]);
+            if ($qr->room) {
+                $qr->room->update(['operational_status' => 'needs_cleaning']);
+            }
+
+            return response()->json([
+                'success' => false,
+                'expired' => true,
+                'message' => 'انتهت مدة إقامتك (موعد المغادرة 12:00). يرجى التواصل مع الاستقبال في حال الرغبة بالتمديد.',
+            ], 410);
         }
 
         if (!$qr->room || !$qr->room->is_active) {
@@ -74,10 +87,12 @@ class RoomQrController extends Controller
 
         return response()->json([
             'success' => true,
+            'expires_at' => $qr->expires_at?->toIso8601String(),
             'room' => [
                 'id' => $qr->room->id,
                 'room_number' => $qr->room->room_number,
             ],
         ]);
     }
+
 } 

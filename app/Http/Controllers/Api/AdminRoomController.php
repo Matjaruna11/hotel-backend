@@ -12,13 +12,27 @@ use Illuminate\Validation\Rule;
 class AdminRoomController extends Controller
 {
     //عرض الغرف
-    public function index()
+        public function index()
     {
+        // إبطال الإقامات المنتهية تلقائياً وتحويل غرفها إلى (تحتاج تنظيف)
+        $expiredQrs = \App\Models\RoomQrCode::where('is_active', true)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->get();
+
+        foreach ($expiredQrs as $qr) {
+            $qr->update(['is_active' => false]);
+            \App\Models\Room::where('id', $qr->room_id)
+                ->where('operational_status', 'occupied')
+                ->update(['operational_status' => 'needs_cleaning']);
+        }
+
         return response()->json([
             'success' => true,
             'data' => Room::orderBy('room_number')->get(),
         ]);
     }
+
      //إضافة غرف
     public function store(Request $request)
     {
@@ -56,7 +70,15 @@ class AdminRoomController extends Controller
     //تعديل الغرف
     public function update(Request $request, $id)
     {
-        $room = Room::findOrFail($id);
+
+       $room = Room::findOrFail($id);
+            $user = $request->user();
+        if ($user->role === 'housekeeping' && $room->operational_status !== 'needs_cleaning') {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكن اعتماد التنظيف إلا للغرف التي حالتها (تحتاج تنظيف).',
+            ], 422);
+        }
 
         $data = $request->validate([
             'room_number' => [
@@ -97,41 +119,42 @@ class AdminRoomController extends Controller
         ]);
     }
     //إنشاء QR للغرف
-    public function generateQr($id)
+ 
+        public function generateQr(Request $request, $id)
     {
         $room = Room::findOrFail($id);
 
-                if (!$room->is_active || in_array($room->operational_status, ['maintenance', 'needs_cleaning'], true)) {
+        if (!$room->is_active || in_array($room->operational_status, ['maintenance', 'needs_cleaning'], true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'لا يمكن تسجيل دخول أو توليد QR الغرفة تحت الصيانة أو تحتاج تنظيف.',
+                'message' => 'لا يمكن تسجيل دخول أو توليد QR لغرفة تحت الصيانة أو تحتاج تنظيف.',
             ], 422);
         }
 
+        $nights = max(1, (int) $request->input('nights', 1));
+        // موعد المغادرة المعتمد: الساعة 12:00 ظهراً بعد عدد الليالي المحدد
+        $checkoutAt = now()->addDays($nights)->setTime(12, 0, 0);
 
-        $token = Str::random(64);
+        $room->qrCodes()->update(['is_active' => false]);
 
-        RoomQrCode::where('room_id', $room->id)
-            ->where('is_active', true)
-            ->update(['is_active' => false]);
-
-        RoomQrCode::create([
-            'room_id' => $room->id,
-            'token_hash' => hash('sha256', $token),
-            'is_active' => true,
+        $rawToken = Str::random(64);
+        $room->qrCodes()->create([
+            'token_hash' => hash('sha256', $rawToken),
+            'is_active'  => true,
+            'expires_at' => $checkoutAt,
         ]);
 
-        // تحديث حالة الغرفة إلى مشغولة عند إصدار QR للنزيل
         $room->update(['operational_status' => 'occupied']);
 
-        $frontendUrl = rtrim(config('app.guest_frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
+        $frontendUrl = rtrim(config('app.frontend_url', 'http://localhost:3000'), '/');
 
         return response()->json([
-            'success' => true,
-            'room_number' => $room->room_number,
-            'qr_url' => $frontendUrl . '/guest/' . $token,
+            'success'     => true,
+            'qr_url'      => "{$frontendUrl}/guest/{$rawToken}",
+            'expires_at'  => $checkoutAt->toIso8601String(),
         ]);
     }
+
 
      //تعطيل الغرف
     public function deactivate($id)

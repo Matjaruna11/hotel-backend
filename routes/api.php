@@ -113,3 +113,35 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+//مسار تمديد الإقامة للنزيل
+Route::post('/guest/rooms/{token}/extend', function (\Illuminate\Http\Request $request, $token) {
+    $qr = \App\Models\RoomQrCode::with('room')
+        ->where('token_hash', hash('sha256', $token))
+        ->latest()
+        ->first();
+
+    if (!$qr || !$qr->room || !$qr->room->is_active || $qr->room->operational_status === 'maintenance') {
+        return response()->json(['success' => false, 'message' => 'لا يمكن تمديد هذه الغرفة، يرجى مراجعة الاستقبال.'], 422);
+    }
+
+    $nights = max(1, min(7, (int) $request->input('nights', 1)));
+    $baseDate = ($qr->expires_at && now()->lessThan($qr->expires_at))
+        ? \Carbon\Carbon::parse($qr->expires_at)
+        : now();
+    $newCheckout = $baseDate->addDays($nights)->setTime(12, 0, 0);
+
+    $qr->update([
+        'is_active' => true,
+        'expires_at' => $newCheckout,
+    ]);
+    $qr->room->update(['operational_status' => 'occupied']);
+
+    return response()->json([
+        'success' => true,
+        'message' => 'تم تمديد إقامتك بنجاح وتجديد صلاحية المفتاح الذكي.',
+        'expires_at' => $newCheckout->toIso8601String(),
+    ]);
+})->middleware('throttle:10,1');
+
+
