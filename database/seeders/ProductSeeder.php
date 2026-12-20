@@ -311,6 +311,7 @@ class ProductSeeder extends Seeder
             'hotel-services' => [
                 [
                     'category_order' => 1,
+                    'sku' => 'HOTEL-000',
                     'price' => 0,
                     'names' => [
                         'ar' => 'تواصل مع الاستقبال (طلب مساعدة / استفسار)',
