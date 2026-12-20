@@ -8,21 +8,24 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AdminMiddleware
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
 
         if (!$user || !$user->is_active) {
             return response()->json([
                 'success' => false,
-                'message' => 'غير مصرح لك بالدخول.',
+                'message' => 'غير مصرح لك بالدخول أو الحساب موقوف.',
             ], 403);
         }
 
-        if (!in_array($user->role, ['admin', 'employee'])) {
+        $allStaffRoles = ['admin', 'receptionist', 'housekeeping', 'maintenance'];
+        $allowedRoles = empty($roles) ? $allStaffRoles : $roles;
+
+        if (!in_array($user->role, $allowedRoles, true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'ليس لديك صلاحية الوصول.',
+                'message' => 'ليس لديك صلاحية للوصول إلى هذا القسم.',
             ], 403);
         }
 

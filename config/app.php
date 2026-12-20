@@ -56,7 +56,9 @@ return [
 
     /*نستخدم اعداد guest-url لاضافة رابط QR عشان ينشئ لنا صورة رمز QR من الرابط في الواجهة */
 
-    'guest_url' => env('GUEST_FRONTEND_URL', 'http://localhost:3000'),
+    'guest_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+    'guest_frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+
 
     /*
     |--------------------------------------------------------------------------
@@ -83,6 +85,7 @@ return [
     */
 
     'locale' => env('APP_LOCALE', 'en'),
+
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 

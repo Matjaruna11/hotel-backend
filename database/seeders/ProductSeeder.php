@@ -26,7 +26,7 @@ class ProductSeeder extends Seeder
 
         // 2. المنتجات والخدمات مصنفة حسب الخدمة
         $itemsByService = [
-            // الكافيه (cafe) - كما هو تماماً بدون أي تغيير
+            // الكافيه 
             'cafe' => [
                 // المشروبات الساخنة
                 [

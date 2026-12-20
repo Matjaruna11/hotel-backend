@@ -26,7 +26,7 @@ class AdminAuthController extends Controller
         $user = Auth::user();
 
         if (!$user->is_active ||
-            !in_array($user->role, ['admin', 'employee'])) {
+            !in_array($user->role, ['admin', 'receptionist', 'housekeeping', 'maintenance'], true)) {
             Auth::logout();
 
             return response()->json([

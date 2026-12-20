@@ -14,6 +14,11 @@ class RoomQrCode extends Model
         'expires_at',
         'last_used_at',
     ];
+    
+    //إخفاء بصمة توكن هاش لمنع تسريب بصمة التشفير في ردود JSON
+    protected $hidden = [
+        'token_hash',
+    ];
 
     protected function casts(): array
     {

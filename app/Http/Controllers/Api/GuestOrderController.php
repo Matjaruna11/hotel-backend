@@ -6,13 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\RoomQrCode;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class GuestOrderController extends Controller
 {
-    // إنشاء طلب جديد
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -33,35 +33,40 @@ class GuestOrderController extends Controller
             !$qr ||
             ($qr->expires_at && $qr->expires_at->isPast()) ||
             !$qr->room ||
-            !$qr->room->is_active
+            !$qr->room->is_active ||
+            $qr->room->operational_status === 'maintenance'
         ) {
             return response()->json([
                 'success' => false,
-                'message' => 'رمز الغرفة غير صالح.',
+                'message' => 'رمز الغرفة غير صالح أو الغرفة غير متاحة حالياً.',
             ], 422);
         }
 
         try {
             $result = DB::transaction(function () use ($data, $qr) {
-
                 $productIds = collect($data['items'])
                     ->pluck('product_id')
                     ->unique();
 
-                $products = \App\Models\Product::whereIn('id', $productIds)
+                $products = Product::with(['category.service', 'translations'])
+                    ->whereIn('id', $productIds)
                     ->where('is_available', true)
+                    ->whereHas('category', function ($q) {
+                        $q->where('is_active', true)
+                          ->whereHas('service', fn ($sq) => $sq->where('is_active', true));
+                    })
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
 
                 if ($products->count() !== $productIds->count()) {
-                    throw new \Exception('بعض المنتجات غير متاحة.');
+                    throw new \Exception('عذراً، بعض الخدمات أو الأصناف المختارة غير متاحة حالياً.');
                 }
 
                 $orderToken = Str::random(64);
 
                 $order = Order::create([
-                    'order_number' => 'GR-' . strtoupper(Str::random(8)),
+                    'order_number' => 'JB-' . strtoupper(Str::random(8)),
                     'room_id' => $qr->room_id,
                     'guest_token_hash' => hash('sha256', $orderToken),
                     'status' => 'new',
@@ -75,13 +80,13 @@ class GuestOrderController extends Controller
 
                 foreach ($data['items'] as $item) {
                     $product = $products->get($item['product_id']);
-
                     $price = (float) $product->price;
                     $quantity = (int) $item['quantity'];
                     $lineTotal = $price * $quantity;
 
                     $translation = $product->translations
-                        ->firstWhere('locale', $data['locale'] ?? 'ar');
+                        ->firstWhere('locale', $data['locale'] ?? 'ar')
+                        ?? $product->translations->firstWhere('locale', 'ar');
 
                     $name = $translation?->name ?? 'Product #' . $product->id;
 
@@ -117,7 +122,6 @@ class GuestOrderController extends Controller
                 'order' => $result['order'],
                 'tracking_token' => $result['tracking_token'],
             ], 201);
-
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -126,7 +130,6 @@ class GuestOrderController extends Controller
         }
     }
 
-    // متابعة طلب النزيل
     public function track(Request $request, $orderNumber)
     {
         $token = $request->header('X-Guest-Token');
